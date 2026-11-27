@@ -1,0 +1,42 @@
+{
+  "title": "铎间钟乐·排练前钟琴音高预报",
+  "subtitle": "将逐钟音高记录转换为未来三次测量的漂移预测和排练前复调单。",
+  "team": "铎间钟乐室，6 人，包括维护员、排练员和调音负责人。",
+  "workflow": "排练日用同一频率计每 30 分钟测一轮。维护员抄录频率和标准音高，人工挑选下次需复调的钟。",
+  "pain_points": ["不同音名的 Hz 偏移无法直接比较。", "只凭最后一次读数容易漏掉仍在持续漂移的钟。", "手工回看不同提前量时易把未来数据混入校准。"],
+  "upstream": "频率计每次测得的基频、标称频率、钟号及本地测试时刻。",
+  "downstream": "调音负责人按可疑钟最早预计越线时刻安排复测和复调，排练员确认音准后排练。",
+  "labels": {"datasets": "校音记录", "runs": "漂移预报", "results": "逐钟音高", "handoff": "复调交接", "input": "钟琴采样", "action": "复调单"},
+  "algorithm": "阻尼 Holt 趋势预测与多步滚动回测",
+  "method": "将实测与标称基频转换成有符号音分 1200·log2(实测÷标称)。每钟独立初始化并更新水平与趋势，预测水平加上阻尼趋势累加。每 30 分钟一个时隙，未来三步预测分别使用 Φ、Φ+Φ²、Φ+Φ²+Φ³。仅前段滚动选择参数，末段逐时滚动回测并与末值持平比较。运行参数为绝对音分警戒线，预计越线时先安排复测。每钟至少 28 条连续记录且标称频率固定。",
+  "seed_name": "铎间_11月25日排练钟琴测音.csv",
+  "scenario": ["11:31 导入铎间_11月25日排练钟琴测音.csv，共 3 组各 32 条频率测量。", "11:35 核对 DJ-C4 的标称 261.626 Hz，以及当天 11:30 最后一次采样。", "11:37 创建绝对偏差阈值 10 音分的预报。", "11:40 比较各钟的留出多步 MAE 与末值基准。", "11:42 DJ-C4 在 12:30 预计越线，DJ-G4 保持常规巡查。", "11:45 交接端下载已签发的复调记录。", "12:25 调音员用频率计复测所列钟具并记录实际调音。"],
+  "columns": [
+    {"key": "sample_id", "label": "采样编号", "type": "text"},
+    {"key": "bell", "label": "钟号", "type": "text"},
+    {"key": "measured_at", "label": "本地校音时刻（YYYY-MM-DDTHH:MM）", "type": "text"},
+    {"key": "reference_hz", "label": "标称基频（Hz）", "type": "number", "min": 25, "max": 3000},
+    {"key": "observed_hz", "label": "实际基频（Hz）", "type": "number", "min": 20, "max": 3500}
+  ],
+  "parameter": {"key": "threshold_cents", "label": "越线阈值（音分）", "default": 10, "min": 4, "max": 20, "step": 0.5, "description": "有符号预测偏差的绝对值达到此阈值即进入复调准备。"},
+  "result_columns": [
+    {"key": "sample_id", "label": "预测编号"},
+    {"key": "bell", "label": "钟号"},
+    {"key": "horizon", "label": "提前步数"},
+    {"key": "schedule_at", "label": "计划复测时刻"},
+    {"key": "forecast_cents", "label": "偏差预测（音分）"},
+    {"key": "forecast_hz", "label": "基频预测（Hz）"},
+    {"key": "decision", "label": "排练前处置"}
+  ],
+  "chart": {"key": "forecast_cents", "label": "分时隙预测偏差（音分）"},
+  "verification": {
+    "path": "/api/domain/retuning/{run_id}",
+    "assertions": [
+      {"sample_id": "DJ-C4-H1", "key": "decision", "value": "常规测音"},
+      {"sample_id": "DJ-C4-H2", "key": "decision", "value": "安排复调"},
+      {"sample_id": "DJ-C4-H2", "key": "schedule_at", "value": "2026-11-25T12:30"},
+      {"sample_id": "DJ-G4-H3", "key": "decision", "value": "常规测音"},
+      {"sample_id": "DJ-G4-H3", "key": "forecast_cents", "min": -2, "max": 2}
+    ]
+  }
+}
